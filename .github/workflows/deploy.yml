@@ -1,0 +1,61 @@
+# Publishes the web app built from PCBCraft's main. Runs hourly and does nothing unless main changed.
+name: Deploy
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Deploy even if this commit is already live
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  SOURCE: tangency-labs/pcbcraft
+  TRUNK_VERSION: v0.21.14
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Install trunk
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL "https://github.com/trunk-rs/trunk/releases/download/${TRUNK_VERSION}/trunk-x86_64-unknown-linux-gnu.tar.gz" | tar -xz -C "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Assemble the site
+        id: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force || 'false' }}
+          PAGE_URL: ${{ vars.PAGE_URL }}
+        run: bash assemble.sh site
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.site.outputs.changed == 'true'
+        with:
+          path: site
+      - id: deployment
+        if: steps.site.outputs.changed == 'true'
+        uses: actions/deploy-pages@v4
