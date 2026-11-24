@@ -23,16 +23,15 @@ env:
   TRUNK_VERSION: v0.21.14
 
 jobs:
-  deploy:
+  # Build and upload in one job, publish in another: deploy-pages can't always
+  # see an artifact uploaded earlier in the same job, which failed deploys.
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      changed: ${{ steps.site.outputs.changed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,6 +55,18 @@ jobs:
         if: steps.site.outputs.changed == 'true'
         with:
           path: site
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
-        if: steps.site.outputs.changed == 'true'
         uses: actions/deploy-pages@v4
