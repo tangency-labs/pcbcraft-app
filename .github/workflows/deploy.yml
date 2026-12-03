@@ -1,4 +1,4 @@
-# Publishes the web app built from PCBCraft's main. Runs hourly and does nothing unless main changed.
+# Checks hourly for a new published stable PCBCraft release to deploy.
 name: Deploy
 
 on:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       force:
-        description: Deploy even if this commit is already live
+        description: Rebuild the latest stable release even if it is already live
         type: boolean
         default: false
 
